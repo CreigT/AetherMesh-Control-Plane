@@ -6,8 +6,10 @@ import os
 import uuid
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from pydantic import BaseModel, Field
+
+from src.auth import require_role
 
 app = FastAPI(title="Governance Agent", version="0.1.0")
 REVIEW = float(os.environ.get("REVIEW_CAP_USD", "50"))
@@ -55,7 +57,10 @@ def show_queue() -> dict[str, Any]:
     return {"items": queue}
 
 
-@app.post("/v1/governance/queue/{decision_id}/resolve")
+@app.post(
+    "/v1/governance/queue/{decision_id}/resolve",
+    dependencies=[Depends(require_role("governance_resolver"))],
+)
 def resolve(decision_id: str, verdict: str = "admit") -> dict[str, str]:
     global queue
     queue = [q for q in queue if q["decision_id"] != decision_id]

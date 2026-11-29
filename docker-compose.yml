@@ -12,6 +12,7 @@ services:
     environment:
       REVIEW_CAP_USD: "50"
       FREEZE_CAP_USD: "250"
+      AETHERMESH_RESOLVER_TOKEN: ${AETHERMESH_RESOLVER_TOKEN:-}
     command: sh -c "pip install -q -r requirements.txt && PYTHONPATH=. uvicorn src.governance.app:app --host 0.0.0.0 --port 8110"
     ports: ["8110:8110"]
   warden:
@@ -21,6 +22,7 @@ services:
     environment:
       WARDEN_GOV_URL: http://governance:8110
       WARDEN_PAMF_URL: http://host.docker.internal:8080
+      AETHERMESH_OPERATOR_TOKEN: ${AETHERMESH_OPERATOR_TOKEN:-}
     command: sh -c "pip install -q -r requirements.txt && PYTHONPATH=. uvicorn src.warden.app:app --host 0.0.0.0 --port 8120"
     ports: ["8120:8120"]
     depends_on: [governance]

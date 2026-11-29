@@ -6,8 +6,10 @@ import os
 from typing import Any
 
 import httpx
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from pydantic import BaseModel
+
+from src.auth import require_role
 
 app = FastAPI(title="Warden Gate", version="0.1.0")
 PAMF = os.environ.get("WARDEN_PAMF_URL", "http://127.0.0.1:8080")
@@ -63,7 +65,7 @@ def gate(body: GateReq) -> dict[str, Any]:
     return ev
 
 
-@app.post("/v1/warden/thaw")
+@app.post("/v1/warden/thaw", dependencies=[Depends(require_role("warden_operator"))])
 def thaw() -> dict[str, Any]:
     global frozen_local
     frozen_local = False
