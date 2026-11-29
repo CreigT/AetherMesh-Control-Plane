@@ -15,6 +15,7 @@ app = FastAPI(title="Warden Gate", version="0.1.0")
 PAMF = os.environ.get("WARDEN_PAMF_URL", "http://127.0.0.1:8080")
 GOV = os.environ.get("WARDEN_GOV_URL", "http://127.0.0.1:8110")
 frozen_local = False
+FAIL_CLOSED_REASON = "governance unreachable: failing closed, no amount is admitted without a governance decision"
 
 
 class GateReq(BaseModel):
@@ -31,11 +32,13 @@ def _eval(body: GateReq) -> dict[str, Any]:
         r.raise_for_status()
         return r.json()
     except Exception:
-        if body.amount_usd >= 250:
-            return {"verdict": "kill", "decision_id": "local-kill"}
-        if body.amount_usd >= 50 or body.irreversible:
-            return {"verdict": "review", "decision_id": "local-review"}
-        return {"verdict": "admit", "decision_id": "local-admit"}
+        # Fail closed: with no governance decision, nothing is admitted,
+        # whatever the amount. No local freeze is triggered.
+        return {
+            "verdict": "deny",
+            "decision_id": "local-deny",
+            "reason": FAIL_CLOSED_REASON,
+        }
 
 
 def _freeze() -> dict[str, Any]:

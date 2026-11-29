@@ -42,9 +42,11 @@ def _gate(amount: float, kind: str, irreversible: bool = False) -> dict[str, Any
             json={"actor": "loop", "kind": kind, "amount_usd": amount, "irreversible": irreversible},
             timeout=3.0,
         )
+        r.raise_for_status()
         return r.json()
     except Exception:
-        return {"verdict": "review" if amount >= 50 else "admit"}
+        # Fail closed: no Warden decision means no money moves, whatever the amount.
+        return {"verdict": "deny", "reason": "warden unreachable: failing closed, no amount is admitted without a gate decision"}
 
 
 @app.get("/v1/loop/health")
@@ -74,6 +76,12 @@ def create_job(body: NewJob) -> dict[str, Any]:
         jobs[job_id] = job
         _emit("com.aethermesh.job.review", job)
         return job
+    if g.get("verdict") != "admit":
+        # deny, a missing verdict or anything unrecognized is blocked.
+        job["state"] = "blocked"
+        jobs[job_id] = job
+        _emit("com.aethermesh.job.blocked", job)
+        raise HTTPException(status_code=423, detail=job)
     job["state"] = "booked"
     jobs[job_id] = job
     _emit("com.aethermesh.job.booked", job)
@@ -133,6 +141,8 @@ def refund(job_id: str) -> dict[str, Any]:
     if g.get("verdict") == "review":
         job["state"] = "refund_review"
         return job
+    if g.get("verdict") != "admit":
+        raise HTTPException(status_code=423, detail=g)
     ledger.append({"job_id": job_id, "debit": "revenue", "amount": job.get("net_usd", 0)})
     ledger.append({"job_id": job_id, "debit": "tax_reserve", "amount": job.get("tax_reserve_usd", 0)})
     ledger.append({"job_id": job_id, "credit": "cash_stub", "amount": job["amount_usd"]})

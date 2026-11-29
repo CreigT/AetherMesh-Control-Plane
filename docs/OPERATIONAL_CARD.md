@@ -23,7 +23,8 @@ POST /v1/loop/jobs → event/governance check → Warden gate (if threshold) →
 - Collection and payment steps are stubs only.
 - No durable production store or live external integrations in this slice.
 - Queue resolve (`POST /v1/governance/queue/{id}/resolve`) needs the `governance_resolver` role token (`AETHERMESH_RESOLVER_TOKEN`), and Warden thaw (`POST /v1/warden/thaw`) needs the `warden_operator` role token (`AETHERMESH_OPERATOR_TOKEN`). Missing or short (<16 chars) config fails closed with 503; no token is 401; the wrong role's token is 403 (`src/auth.py`, `tests/test_privileged_auth.py`).
-- Not yet authenticated: evaluate, queue read, gate, and the event/loop services. When governance is unreachable, Warden's local fallback still admits amounts under $50 (open decision).
+- Not yet authenticated: evaluate, queue read, gate, and the event/loop services.
+- Fail closed: when governance is unreachable, Warden returns `deny` (`local-deny`) for every amount with a stated reason, and triggers no freeze. When Warden is unreachable or returns no verdict, the loop blocks the job (423) and moves no money (`tests/test_fail_closed.py`).
 
 ## Explicit Non-Goals (current)
 - Does not process real payments.
