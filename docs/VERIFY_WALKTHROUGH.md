@@ -3,7 +3,8 @@
 **Goal:** Confirm review and freeze thresholds behave as documented and that no real payment occurs.
 
 ## Steps
-1. Start the four services (event 8100, governance 8110, Warden 8120, loop 8130) as shown in the README.
+1. Set the tokens and start the four services (event 8100, governance 8110, Warden 8120, loop 8130) as shown in the README. Send `Authorization: Bearer $AETHERMESH_SERVICE_TOKEN` on each call.
+   - Without the header, any non-health call returns 401. With the service token unset on the server, it returns 503.
 2. POST a $45 job to localhost:8130/v1/loop/jobs. Confirm it admits and proceeds through stubs.
 3. POST an $80 job. Confirm it enters the review queue and does not collect.
 4. POST a $300 job. Confirm Warden kill and PAMF freeze request are triggered.

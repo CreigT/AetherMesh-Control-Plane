@@ -1,8 +1,9 @@
 from fastapi.testclient import TestClient
 
 from src.governance.app import app
+from tests.conftest import SERVICE_HEADERS
 
-c = TestClient(app)
+c = TestClient(app, headers=SERVICE_HEADERS)
 
 
 def test_under_cap_admits() -> None:

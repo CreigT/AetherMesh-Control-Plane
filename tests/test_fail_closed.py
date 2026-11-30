@@ -12,9 +12,10 @@ from fastapi.testclient import TestClient
 
 from src.loop import app as loop_mod
 from src.warden import app as warden_mod
+from tests.conftest import SERVICE_HEADERS
 
-warden = TestClient(warden_mod.app)
-loop = TestClient(loop_mod.app)
+warden = TestClient(warden_mod.app, headers=SERVICE_HEADERS)
+loop = TestClient(loop_mod.app, headers=SERVICE_HEADERS)
 
 
 @pytest.mark.parametrize("amount", [0, 1, 45, 49.99, 50, 80, 249, 250, 300])

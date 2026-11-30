@@ -7,7 +7,9 @@ import uuid
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+
+from src.auth import SERVICE, service_headers
 from pydantic import BaseModel
 
 app = FastAPI(title="Money Loop", version="0.1.0")
@@ -29,6 +31,7 @@ def _emit(typ: str, data: dict[str, Any]) -> None:
         httpx.post(
             f"{EVENTS}/v1/events/publish",
             json={"type": typ, "source": "loop", "subject": data.get("job_id"), "data": data},
+            headers=service_headers(),
             timeout=2.0,
         )
     except Exception:
@@ -40,6 +43,7 @@ def _gate(amount: float, kind: str, irreversible: bool = False) -> dict[str, Any
         r = httpx.post(
             f"{WARDEN}/v1/warden/gate",
             json={"actor": "loop", "kind": kind, "amount_usd": amount, "irreversible": irreversible},
+            headers=service_headers(),
             timeout=3.0,
         )
         r.raise_for_status()
@@ -54,7 +58,7 @@ def health() -> dict[str, Any]:
     return {"status": "ok", "jobs": len(jobs), "ledger_rows": len(ledger)}
 
 
-@app.post("/v1/loop/jobs", status_code=201)
+@app.post("/v1/loop/jobs", status_code=201, dependencies=[Depends(SERVICE)])
 def create_job(body: NewJob) -> dict[str, Any]:
     g = _gate(body.amount_usd, "job_accept")
     job_id = f"job_{uuid.uuid4().hex[:8]}"
@@ -88,7 +92,7 @@ def create_job(body: NewJob) -> dict[str, Any]:
     return _collect(job_id)
 
 
-@app.post("/v1/loop/jobs/{job_id}/collect")
+@app.post("/v1/loop/jobs/{job_id}/collect", dependencies=[Depends(SERVICE)])
 def collect(job_id: str) -> dict[str, Any]:
     return _collect(job_id)
 
@@ -118,7 +122,7 @@ def _collect(job_id: str) -> dict[str, Any]:
     return job
 
 
-@app.post("/v1/loop/jobs/{job_id}/fulfill")
+@app.post("/v1/loop/jobs/{job_id}/fulfill", dependencies=[Depends(SERVICE)])
 def fulfill(job_id: str) -> dict[str, Any]:
     job = jobs.get(job_id)
     if not job:
@@ -130,7 +134,7 @@ def fulfill(job_id: str) -> dict[str, Any]:
     return job
 
 
-@app.post("/v1/loop/jobs/{job_id}/refund")
+@app.post("/v1/loop/jobs/{job_id}/refund", dependencies=[Depends(SERVICE)])
 def refund(job_id: str) -> dict[str, Any]:
     job = jobs.get(job_id)
     if not job:
@@ -151,11 +155,11 @@ def refund(job_id: str) -> dict[str, Any]:
     return job
 
 
-@app.get("/v1/loop/jobs")
+@app.get("/v1/loop/jobs", dependencies=[Depends(SERVICE)])
 def list_jobs() -> dict[str, Any]:
     return {"items": list(jobs.values())}
 
 
-@app.get("/v1/loop/ledger")
+@app.get("/v1/loop/ledger", dependencies=[Depends(SERVICE)])
 def show_ledger() -> dict[str, Any]:
     return {"items": ledger}

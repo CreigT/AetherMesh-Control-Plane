@@ -7,7 +7,9 @@ import uuid
 from collections import defaultdict
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+
+from src.auth import SERVICE
 from pydantic import BaseModel, Field
 
 app = FastAPI(title="Event Trigger Agent", version="0.1.0")
@@ -32,7 +34,7 @@ def health() -> dict[str, Any]:
     return {"status": "ok", "types": {k: len(v) for k, v in streams.items()}}
 
 
-@app.post("/v1/events/publish", status_code=202)
+@app.post("/v1/events/publish", status_code=202, dependencies=[Depends(SERVICE)])
 def publish(evt: CloudEvent) -> dict[str, str]:
     rec = {
         "id": f"evt_{uuid.uuid4().hex[:12]}",
@@ -47,7 +49,7 @@ def publish(evt: CloudEvent) -> dict[str, str]:
     return {"id": rec["id"], "status": "accepted"}
 
 
-@app.get("/v1/events")
+@app.get("/v1/events", dependencies=[Depends(SERVICE)])
 def list_events(type: str | None = None, limit: int = 50) -> dict[str, Any]:
     if type:
         items = streams.get(type, [])[-limit:]
@@ -59,7 +61,7 @@ def list_events(type: str | None = None, limit: int = 50) -> dict[str, Any]:
     return {"items": items}
 
 
-@app.post("/v1/events/subscribe")
+@app.post("/v1/events/subscribe", dependencies=[Depends(SERVICE)])
 def subscribe(body: Sub) -> dict[str, str]:
     if not body.webhook.startswith("http"):
         raise HTTPException(400, "webhook must be http(s)")

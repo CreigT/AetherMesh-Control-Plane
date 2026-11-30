@@ -10,12 +10,16 @@ from fastapi.testclient import TestClient
 
 from src.governance import app as gov_mod
 from src.warden import app as warden_mod
+from tests.conftest import SERVICE_HEADERS
 
 RESOLVER = "resolver-token-0123456789"
 OPERATOR = "operator-token-0123456789"
 
-gov = TestClient(gov_mod.app)
-warden = TestClient(warden_mod.app)
+gov = TestClient(gov_mod.app, headers=SERVICE_HEADERS)
+warden = TestClient(warden_mod.app, headers=SERVICE_HEADERS)
+# Clients with no default token, for the "no token at all" cases.
+gov_bare = TestClient(gov_mod.app)
+warden_bare = TestClient(warden_mod.app)
 
 
 @pytest.fixture(autouse=True)
@@ -36,7 +40,7 @@ def _bearer(t: str) -> dict[str, str]:
 
 def test_resolve_without_token_is_401_and_item_stays_queued() -> None:
     did = _queue_item()
-    assert gov.post(f"/v1/governance/queue/{did}/resolve").status_code == 401
+    assert gov_bare.post(f"/v1/governance/queue/{did}/resolve").status_code == 401
     assert any(q["decision_id"] == did for q in gov.get("/v1/governance/queue").json()["items"])
 
 
@@ -67,7 +71,7 @@ def test_short_token_config_fails_closed(monkeypatch) -> None:
 
 def test_thaw_without_token_keeps_freeze() -> None:
     warden_mod.frozen_local = True
-    assert warden.post("/v1/warden/thaw").status_code == 401
+    assert warden_bare.post("/v1/warden/thaw").status_code == 401
     assert warden_mod.frozen_local is True
 
 
@@ -84,6 +88,6 @@ def test_thaw_with_operator_token_unfreezes() -> None:
     assert warden_mod.frozen_local is False
 
 
-def test_gate_and_evaluate_stay_open() -> None:
+def test_evaluate_and_queue_work_with_service_token() -> None:
     assert gov.post("/v1/governance/evaluate", json={"actor": "a", "kind": "k", "amount_usd": 1}).status_code == 200
     assert gov.get("/v1/governance/queue").status_code == 200

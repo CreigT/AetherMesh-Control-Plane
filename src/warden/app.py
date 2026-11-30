@@ -9,7 +9,7 @@ import httpx
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 
-from src.auth import require_role
+from src.auth import SERVICE, require_role, service_headers
 
 app = FastAPI(title="Warden Gate", version="0.1.0")
 PAMF = os.environ.get("WARDEN_PAMF_URL", "http://127.0.0.1:8080")
@@ -28,7 +28,7 @@ class GateReq(BaseModel):
 
 def _eval(body: GateReq) -> dict[str, Any]:
     try:
-        r = httpx.post(f"{GOV}/v1/governance/evaluate", json=body.model_dump(), timeout=3.0)
+        r = httpx.post(f"{GOV}/v1/governance/evaluate", json=body.model_dump(), headers=service_headers(), timeout=3.0)
         r.raise_for_status()
         return r.json()
     except Exception:
@@ -60,7 +60,7 @@ def health() -> dict[str, Any]:
     return {"status": "ok", "local_frozen": frozen_local, "pamf": PAMF}
 
 
-@app.post("/v1/warden/gate")
+@app.post("/v1/warden/gate", dependencies=[Depends(SERVICE)])
 def gate(body: GateReq) -> dict[str, Any]:
     ev = _eval(body)
     if ev.get("verdict") == "kill":

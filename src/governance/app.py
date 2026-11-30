@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel, Field
 
-from src.auth import require_role
+from src.auth import SERVICE, require_role
 
 app = FastAPI(title="Governance Agent", version="0.1.0")
 REVIEW = float(os.environ.get("REVIEW_CAP_USD", "50"))
@@ -32,7 +32,7 @@ def health() -> dict[str, Any]:
     return {"status": "ok", "review_cap_usd": REVIEW, "freeze_cap_usd": FREEZE, "queued": len(queue)}
 
 
-@app.post("/v1/governance/evaluate")
+@app.post("/v1/governance/evaluate", dependencies=[Depends(SERVICE)])
 def evaluate(body: Action) -> dict[str, Any]:
     decision_id = f"dec_{uuid.uuid4().hex[:10]}"
     irreversible = body.irreversible or body.kind in IRREVERSIBLE
@@ -52,7 +52,7 @@ def evaluate(body: Action) -> dict[str, Any]:
     }
 
 
-@app.get("/v1/governance/queue")
+@app.get("/v1/governance/queue", dependencies=[Depends(SERVICE)])
 def show_queue() -> dict[str, Any]:
     return {"items": queue}
 

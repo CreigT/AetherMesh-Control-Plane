@@ -18,8 +18,13 @@ PAMF 8080 · IdMA 8090 stay in their own repos.
 
 ## Run the slice
 
+Every endpoint except `/health` needs a bearer token (16+ characters). Without one configured, the service answers 503 and moves nothing.
+
 ```bash
 pip install -r requirements.txt
+export AETHERMESH_SERVICE_TOKEN="$(openssl rand -hex 24)"   # same value in all four services
+export AETHERMESH_RESOLVER_TOKEN="$(openssl rand -hex 24)"  # governance only: queue resolve
+export AETHERMESH_OPERATOR_TOKEN="$(openssl rand -hex 24)"  # Warden only: thaw
 PYTHONPATH=. uvicorn src.event.app:app --port 8100
 PYTHONPATH=. uvicorn src.governance.app:app --port 8110
 WARDEN_PAMF_URL=http://127.0.0.1:8080 PYTHONPATH=. uvicorn src.warden.app:app --port 8120
@@ -30,6 +35,7 @@ PYTHONPATH=. uvicorn src.loop.app:app --port 8130
 
 ```bash
 curl -s -X POST localhost:8130/v1/loop/jobs \
+  -H "Authorization: Bearer $AETHERMESH_SERVICE_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"customer":"Fontana Daycare","amount_usd":45,"description":"nightly floor work"}'
 ```
@@ -45,7 +51,8 @@ Collect and ads are **stubs**. No live Stripe.
 - Caps are explicit and overridable (REVIEW $50 / FREEZE $250).
 - Over-cap actions route to review or freeze; they do not auto-execute.
 - Collect and payment steps are stubs only. No live Stripe or real fund movement.
-- Services are separate processes. No automatic credential sharing across them.
+- Services are separate processes. Every endpoint except `/health` requires a bearer token and fails closed (503) when the token is not configured: `AETHERMESH_SERVICE_TOKEN` for evaluate, queue read, gate, events and the job loop (the services send it to each other); `AETHERMESH_RESOLVER_TOKEN` for queue resolve; `AETHERMESH_OPERATOR_TOKEN` for Warden thaw (`src/auth.py`).
+- The service token is one shared secret, not per-service identity. Anyone holding it can call every service route.
 - A requested freeze is not hardware isolation or tamper-proof enforcement.
 
 ## VERIFY
